@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0056b3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>MHETRE STORE - Smart Billing System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#f3f6fb;padding:20px;color:#222}
+.header{background:white;border-radius:15px;padding:20px;box-shadow:0 4px 10px rgba(0,0,0,0.1);text-align:center;margin-bottom:20px;position:relative}
+.header h1{color:#0056b3;font-size:36px}
+.header h3{margin-top:8px}
+.history-btn{position:absolute;right:20px;top:20px;background:#111827;color:white;border:none;padding:12px 18px;border-radius:10px;cursor:pointer;font-weight:bold}
+.main{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{background:white;padding:20px;border-radius:15px;box-shadow:0 4px 10px rgba(0,0,0,0.1);overflow-x:auto}
+.card h2{margin-bottom:20px;color:#0056b3}
+.input-group{margin-bottom:15px}
+.input-group label{display:block;margin-bottom:5px;font-weight:bold}
+.input-group input,.input-group select{width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:none;padding:12px 18px;border-radius:10px;cursor:pointer;font-weight:bold}
+.btn-green{background:#16a34a;color:white}
+.btn-red{background:#dc2626;color:white}
+.btn-blue{background:#2563eb;color:white}
+.btn-yellow{background:#facc15}
+.btn-dark{background:#111827;color:white}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+table th,table td{border:1px solid #ddd;padding:10px;text-align:center;word-break:break-word}
+table th{background:#eaf2ff}
+.total-box{margin-top:20px;text-align:right;font-size:24px;font-weight:bold;color:#16a34a}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#qrModal{position:fixed;inset:0;background:rgba(0,0,0,0.7);display:none;justify-content:center;align-items:center;z-index:999}
+.qr-box{background:white;width:350px;max-width:92%;border-radius:20px;padding:30px;text-align:center;max-height:96vh;overflow-y:auto}
+#qrcode{margin:20px auto;width:220px;height:220px}
+#qrcode img,#qrcode canvas{max-width:100%}
+#sync{font-size:12px;color:#666}
+@media(min-width:1400px){body{max-width:1400px;margin:0 auto}}
+@media(max-width:900px){.main{grid-template-columns:1fr}}
+@media(max-width:600px){
+body{padding:10px}
+.header{padding:15px}
+.header h1{font-size:26px}
+.history-btn{position:static;margin-bottom:10px}
+.card{padding:14px}
+.card h2{font-size:20px;margin-bottom:15px}
+table th,table td{padding:6px;font-size:13px}
+.actions button{flex:1 1 45%;min-height:44px}
+.total-box{font-size:20px}
+.qr-box{padding:20px}
+}
+@media print{
+body *{visibility:hidden}
+#billSection,#billSection *{visibility:visible}
+#billSection{position:absolute;left:0;top:0;width:100%;box-shadow:none}
+.actions,.input-group,.row,#billSection .btn-green,#billSection tr>*:last-child{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+<button class="history-btn" onclick="toggleHistory()">Bill History</button>
+<h1>MHETRE STORE</h1>
+<h3>Sandesh Mhetre</h3>
+<p>Mobile : 9730651601 <small id="sync"></small></p>
+</div>
+
+<div class="main">
+<div class="card">
+<h2>📦 Product Management</h2>
+<div class="input-group"><label>Product Name</label><input type="text" id="productName" autocomplete="off"></div>
+<div class="row">
+<div class="input-group"><label>Price ₹</label><input type="number" id="productPrice" min="0" step="any" inputmode="decimal"></div>
+<div class="input-group"><label>Unit</label><select id="productUnit"><option>pcs</option><option>kg</option><option>lit</option></select></div>
+</div>
+<button class="btn-green" onclick="saveProduct()">Save Product</button>
+<table>
+<thead><tr><th>Name</th><th>Price</th><th>Unit</th><th>Action</th></tr></thead>
+<tbody id="productTable"></tbody>
+</table>
+</div>
+
+<div class="card" id="billSection">
+<h2>🧾 Billing Section</h2>
+<div class="input-group"><label>Select Product</label><select id="billProduct" onchange="fillProduct()"><option value="">Choose Product</option></select></div>
+<div class="row">
+<div class="input-group"><label>Price</label><input type="number" id="billPrice" readonly></div>
+<div class="input-group"><label>Quantity</label><input type="number" id="billQty" value="1" min="0" step="any" inputmode="decimal"></div>
+</div>
+<div class="row">
+<div class="input-group"><label>CGST %</label><input type="number" id="cgst" value="2.5" min="0" step="any" inputmode="decimal"></div>
+<div class="input-group"><label>SGST %</label><input type="number" id="sgst" value="2.5" min="0" step="any" inputmode="decimal"></div>
+</div>
+<button class="btn-green" onclick="addToBill()">+ Add To Bill</button>
+<table>
+<thead><tr><th>Product</th><th>Qty</th><th>Total</th><th>Action</th></tr></thead>
+<tbody id="billTable"></tbody>
+</table>
+<div class="total-box">Grand Total : ₹<span id="grandTotal">0.00</span></div>
+<div class="actions">
+<button class="btn-blue" onclick="payCash()">💵 Cash</button>
+<button class="btn-dark" onclick="generateQR()">📱 QR Pay</button>
+<button class="btn-yellow" onclick="window.print()">🖨 Print</button>
+<button class="btn-red" onclick="newBill()">❌ New Bill</button>
+</div>
+</div>
+</div>
+
+<div class="card" id="historySection" style="margin-top:20px;display:none">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;flex-wrap:wrap;gap:10px">
+<h2 style="margin:0">📜 Bill History</h2>
+<button class="btn-red" onclick="clearHistory()">🗑 Clear History</button>
+</div>
+<table>
+<thead><tr><th>Date</th><th>Items</th><th>Total</th><th>Payment</th></tr></thead>
+<tbody id="historyTable"></tbody>
+</table>
+</div>
+
+<div id="qrModal">
+<div class="qr-box">
+<h2>Scan &amp; Pay</h2>
+<p>UPI ID :</p>
+<h3>mhetresandesh601@okhdfcbank</h3>
+<div id="qrcode"></div>
+<h2>₹ <span id="qrAmount"></span></h2>
+<button class="btn-red" style="width:100%;margin-top:15px" onclick="closeQR()">Close</button>
+</div>
+</div>
+
+<script>
+/* ---------- SETTINGS (paste Supabase details here to sync all devices) ---------- */
+const CFG = { url: "", key: "" };   // e.g. url:"https://xxxx.supabase.co", key:"anon public key"
+const UPI = "mhetresandesh601@okhdfcbank", PAYEE = "MHETRE STORE";
+
+/* ---------- HELPERS ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const num = (v, d = 0) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { alert("Could not save data. Free some browser storage."); } };
+const fmt = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleString("en-IN"); };
+
+/* ---------- STATE (old saved data is upgraded automatically) ---------- */
+let products = load("products", []).map(p => ({ id: String(p.id), name: p.name, price: num(p.price), unit: p.unit }));
+let historyData = load("history", []).map(h => {
+  const ok = !isNaN(Date.parse(h.date));
+  return { id: h.id ? String(h.id) : uid(), date: ok ? new Date(h.date).toISOString() : new Date().toISOString(),
+           dateText: ok ? "" : h.date, items: h.items, total: num(h.total), mode: h.mode };
+});
+let outbox = load("outbox", []);
+let bill = [];
+
+/* ---------- CLOUD SYNC (optional, works offline) ---------- */
+const cloud = () => CFG.url && CFG.key;
+const setSync = t => { $("sync").textContent = cloud() ? t : ""; };
+async function api(path, o = {}) {
+  const r = await fetch(CFG.url + "/rest/v1/" + path, { ...o, headers: {
+    apikey: CFG.key, Authorization: "Bearer " + CFG.key,
+    "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" } });
+  if (!r.ok) throw new Error(r.status);
+  return r;
+}
+function queue(op) { if (!cloud()) return; outbox.push(op); store("outbox", outbox); flush(); }
+let busy = false;
+async function flush() {
+  if (!cloud() || busy || !navigator.onLine) return;
+  busy = true; setSync("⏳ Syncing");
+  try {
+    while (outbox.length) {
+      const o = outbox[0];
+      if (o.op === "up") await api(o.t, { method: "POST", body: JSON.stringify(o.d) });
+      else if (o.op === "del") await api(o.t + "?id=eq." + encodeURIComponent(o.d), { method: "DELETE" });
+      else await api(o.t + "?id=not.is.null", { method: "DELETE" });
+      outbox.shift(); store("outbox", outbox);
+    }
+    const p = await (await api("products?select=*&order=name")).json();
+    const b = await (await api("bills?select=*&order=date.desc&limit=1000")).json();
+    if (!outbox.length) {
+      products = p.map(x => ({ id: x.id, name: x.name, price: num(x.price), unit: x.unit }));
+      historyData = b.map(x => ({ id: x.id, date: x.date, dateText: "", items: x.items, total: num(x.total), mode: x.mode })).reverse();
+      store("products", products); store("history", historyData); renderAll();
+    }
+    setSync("☁ Synced");
+  } catch (e) { setSync("⚠ Offline - will retry"); }
+  busy = false;
+}
+function seedCloud() {
+  if (!cloud() || localStorage.getItem("seeded")) return;
+  products.forEach(d => outbox.push({ t: "products", op: "up", d }));
+  historyData.forEach(h => outbox.push({ t: "bills", op: "up", d: { id: h.id, date: h.date, items: h.items, total: h.total, mode: h.mode } }));
+  store("outbox", outbox); localStorage.setItem("seeded", "1");
+}
+
+/* ---------- PRODUCTS ---------- */
+function saveProduct() {
+  const name = $("productName").value.trim().replace(/\s+/g, " ");
+  const price = parseFloat($("productPrice").value);
+  const unit = $("productUnit").value;
+  if (!name || !isFinite(price) || price <= 0) { alert("Enter valid product details"); return; }
+  let p = products.find(x => x.name.toLowerCase() === name.toLowerCase() && x.unit === unit);
+  if (p) p.price = r2(price); else { p = { id: uid(), name, price: r2(price), unit }; products.push(p); }
+  store("products", products);
+  queue({ t: "products", op: "up", d: p });
+  renderProducts(); renderDropdown();
+  $("productName").value = ""; $("productPrice").value = ""; $("productName").focus();
+}
+function deleteProduct(id) {
+  const p = products.find(x => x.id === id);
+  if (!p || !confirm("Delete " + p.name + "?")) return;
+  products = products.filter(x => x.id !== id);
+  store("products", products);
+  queue({ t: "products", op: "del", d: id });
+  renderProducts(); renderDropdown(); fillProduct();
+}
+function renderProducts() {
+  $("productTable").innerHTML = products.map(p =>
+    `<tr><td>${esc(p.name)}</td><td>₹${p.price}</td><td>${esc(p.unit)}</td>
+     <td><button class="btn-red" data-id="${esc(p.id)}">Delete</button></td></tr>`).join("");
+}
+function renderDropdown() {
+  const d = $("billProduct"), cur = d.value;
+  d.innerHTML = `<option value="">Choose Product</option>` +
+    products.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  d.value = products.some(p => p.id === cur) ? cur : "";
+}
+function fillProduct() {
+  const p = products.find(x => x.id === $("billProduct").value);
+  $("billPrice").value = p ? p.price : "";
+}
+
+/* ---------- BILL ---------- */
+function calc(l) {
+  const sub = l.price * l.qty;
+  l.total = r2(sub + sub * (l.cgst + l.sgst) / 100);
+}
+function addToBill() {
+  const p = products.find(x => x.id === $("billProduct").value);
+  const qty = parseFloat($("billQty").value);
+  const cgst = Math.min(100, Math.max(0, num($("cgst").value)));
+  const sgst = Math.min(100, Math.max(0, num($("sgst").value)));
+  if (!p) { alert("Select Product"); return; }
+  if (!isFinite(qty) || qty <= 0) { alert("Enter valid quantity"); return; }
+  let l = bill.find(x => x.pid === p.id && x.cgst === cgst && x.sgst === sgst);
+  if (l) l.qty = r2(l.qty + qty);
+  else { l = { id: uid(), pid: p.id, name: p.name, price: p.price, qty: r2(qty), cgst, sgst }; bill.push(l); }
+  calc(l); renderBill();
+  $("billQty").value = 1;
+}
+const grand = () => r2(bill.reduce((s, i) => s + i.total, 0));
+function renderBill() {
+  $("billTable").innerHTML = bill.map(i =>
+    `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>₹${i.total.toFixed(2)}</td>
+     <td><button class="btn-red" data-id="${i.id}">Remove</button></td></tr>`).join("");
+  $("grandTotal").textContent = grand().toFixed(2);
+}
+function newBill() { bill = []; renderBill(); }
+
+/* ---------- PAYMENT ---------- */
+function payCash() {
+  if (!bill.length) { alert("Bill Empty"); return; }
+  saveHistory("Cash");
+  alert("Cash Payment Saved");
+  newBill();
+}
+function generateQR() {
+  if (!bill.length) { alert("Bill Empty"); return; }
+  const amount = grand().toFixed(2);
+  const url = `upi://pay?pa=${encodeURIComponent(UPI)}&pn=${encodeURIComponent(PAYEE)}&tn=${encodeURIComponent("Store Payment")}&am=${amount}&cu=INR`;
+  $("qrAmount").textContent = amount;
+  $("qrModal").style.display = "flex";
+  const box = $("qrcode"); box.innerHTML = "";
+  if (!window.QRCode) { box.textContent = "QR needs internet once. Reconnect and try again."; return; }
+  new QRCode(box, { text: url, width: 220, height: 220, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
+}
+function closeQR() {
+  $("qrModal").style.display = "none";
+  if (bill.length && confirm("Payment received? OK = save bill, Cancel = keep bill open")) {
+    saveHistory("QR Payment"); newBill();
+  }
+}
+
+/* ---------- HISTORY ---------- */
+function saveHistory(mode) {
+  const e = { id: uid(), date: new Date().toISOString(), dateText: "", total: grand(), mode,
+              items: bill.map(i => i.name + " x" + i.qty).join(", ") };
+  historyData.push(e);
+  store("history", historyData);
+  queue({ t: "bills", op: "up", d: { id: e.id, date: e.date, items: e.items, total: e.total, mode: e.mode } });
+  renderHistory();
+}
+function renderHistory() {
+  $("historyTable").innerHTML = historyData.slice().reverse().map(h =>
+    `<tr><td>${esc(h.dateText || fmt(h.date))}</td><td>${esc(h.items)}</td><td>₹${h.total.toFixed(2)}</td><td>${esc(h.mode)}</td></tr>`).join("");
+}
+function toggleHistory() {
+  const s = $("historySection");
+  s.style.display = s.style.display === "none" ? "block" : "none";
+}
+function clearHistory() {
+  if (!confirm("Are you sure you want to delete all bill history?")) return;
+  historyData = []; store("history", historyData);
+  queue({ t: "bills", op: "clr" });
+  renderHistory();
+}
+
+/* ---------- INIT ---------- */
+function renderAll() { renderProducts(); renderDropdown(); renderHistory(); renderBill(); }
+$("productTable").onclick = e => { const b = e.target.closest("button[data-id]"); if (b) deleteProduct(b.dataset.id); };
+$("billTable").onclick = e => { const b = e.target.closest("button[data-id]"); if (b) { bill = bill.filter(i => i.id !== b.dataset.id); renderBill(); } };
+["productName", "productPrice"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") saveProduct(); }));
+$("billQty").addEventListener("keydown", e => { if (e.key === "Enter") addToBill(); });
+$("qrModal").addEventListener("click", e => { if (e.target.id === "qrModal") closeQR(); });
+window.addEventListener("online", flush);
+renderAll(); seedCloud(); flush();
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
+</body>
+</html>
